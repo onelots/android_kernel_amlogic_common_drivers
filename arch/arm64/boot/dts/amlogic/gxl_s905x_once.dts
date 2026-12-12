@@ -250,6 +250,17 @@
 		};
 	};
 
+	gpioleds {
+		compatible = "gpio-leds";
+		status = "okay";
+
+		white {
+			label = "white:status";
+			gpios = <&gpio GPIODV_24 GPIO_ACTIVE_LOW>;
+			default-state = "on";
+		};
+	};
+
 	unifykey {
 		compatible = "amlogic,unifykey";
 		status = "okay";
