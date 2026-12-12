@@ -440,7 +440,7 @@
 
 &aocec {
 	status = "okay";
-	cec_osd_string = "Mi Box";
+	cec_osd_string = "MiBox";
 };
 
 &ir {
