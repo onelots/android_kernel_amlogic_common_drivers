@@ -138,6 +138,7 @@ dtb-y += s6_s905x5l_bn201.dtb
 dtb-y += s6_s905x5_bl204_soundbar.dtb
 dtb-y += kvim.dtb
 dtb-y += gxl_s905x_beast.dtb
+dtb-y += gxl_s905x_once.dtb
 dtb-y += kvim1s.dtb
 dtb-y += kvim3l.dtb
 dtb-y += kvim3.dtb
