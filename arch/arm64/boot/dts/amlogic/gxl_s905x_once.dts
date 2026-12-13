@@ -22,7 +22,7 @@
 /dts-v1/;
 
 #include "mesongxl.dtsi"
-#include "partition_mbox_normal_P_32_sei.dtsi"
+#include "partition_mbox_once.dtsi"
 
 / {
 	model = "Xiaomi Mi Box 3";

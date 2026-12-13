@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Copyright (c) 2019 Amlogic, Inc. All rights reserved.
+ *
+ * Xiaomi Mi Box 3 (once) partition table.
+ *
+ * Exact replica of the stock Android 9 (PI/3934) table, read from the
+ * device's live /sys/firmware/devicetree partitions node. Keeping it
+ * identical means flashing this dtb repartitions to the stock layout
+ * without moving any partition, so device-unique data (tee, cri_data,
+ * param, rsv) stays in place. Growing vendor/odm/system/product for the
+ * full ROM is a separate change that shifts later partitions and needs a
+ * userdata wipe.
+ */
+
+#include "firmware_system.dtsi"
+
+/ {
+	partitions: partitions {
+		parts = <17>;
+		part-0 = <&logo>;
+		part-1 = <&recovery>;
+		part-2 = <&misc>;
+		part-3 = <&dtbo>;
+		part-4 = <&cri_data>;
+		part-5 = <&rsv>;
+		part-6 = <&metadata>;
+		part-7 = <&vbmeta>;
+		part-8 = <&param>;
+		part-9 = <&boot>;
+		part-10 = <&tee>;
+		part-11 = <&vendor>;
+		part-12 = <&odm>;
+		part-13 = <&system>;
+		part-14 = <&product>;
+		part-15 = <&cache>;
+		part-16 = <&data>;
+
+		logo: logo {
+			pname = "logo";
+			size = <0x0 0x400000>;
+			mask = <1>;
+		};
+
+		recovery: recovery {
+			pname = "recovery";
+			size = <0x0 0x1800000>;
+			mask = <1>;
+		};
+
+		misc: misc {
+			pname = "misc";
+			size = <0x0 0x800000>;
+			mask = <1>;
+		};
+
+		dtbo: dtbo {
+			pname = "dtbo";
+			size = <0x0 0x800000>;
+			mask = <1>;
+		};
+
+		cri_data: cri_data {
+			pname = "cri_data";
+			size = <0x0 0x800000>;
+			mask = <2>;
+		};
+
+		rsv: rsv {
+			pname = "rsv";
+			size = <0x0 0x1000000>;
+			mask = <1>;
+		};
+
+		metadata: metadata {
+			pname = "metadata";
+			size = <0x0 0x1000000>;
+			mask = <1>;
+		};
+
+		vbmeta: vbmeta {
+			pname = "vbmeta";
+			size = <0x0 0x200000>;
+			mask = <1>;
+		};
+
+		param: param {
+			pname = "param";
+			size = <0x0 0x1000000>;
+			mask = <2>;
+		};
+
+		boot: boot {
+			pname = "boot";
+			size = <0x0 0x1000000>;
+			mask = <1>;
+		};
+
+		tee: tee {
+			pname = "tee";
+			size = <0x0 0x2000000>;
+			mask = <1>;
+		};
+
+		vendor: vendor {
+			pname = "vendor";
+			size = <0x0 0x6400000>;
+			mask = <1>;
+		};
+
+		odm: odm {
+			pname = "odm";
+			size = <0x0 0x1400000>;
+			mask = <1>;
+		};
+
+		system: system {
+			pname = "system";
+			size = <0x0 0x51400000>;
+			mask = <1>;
+		};
+
+		product: product {
+			pname = "product";
+			size = <0x0 0x6a00000>;
+			mask = <1>;
+		};
+
+		cache: cache {
+			pname = "cache";
+			size = <0x0 0x10000000>;
+			mask = <2>;
+		};
+
+		data: data {
+			pname = "data";
+			size = <0xffffffff 0xffffffff>;
+			mask = <4>;
+		};
+	};
+};
