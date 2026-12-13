@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Copyright (c) 2019 Amlogic, Inc. All rights reserved.
+ *
+ * Xiaomi Mi Box 3 (once) partition table.
+ *
+ * Exact replica of the stock Android 9 (PI/3934) eMMC layout, as printed
+ * by the stock 4.9 amlmmc at boot (meson-mmc: add_emmc_partition). The
+ * stock 2019 u-boot does NOT write an on-eMMC "MPT" table; it hands this
+ * list to the kernel through the live device tree. Partitions are laid
+ * out contiguously from offset 0 in the order below, so order + size must
+ * match the stock table byte-for-byte or data lands at the wrong offset.
+ */
+
+#include "firmware_system.dtsi"
+
+/ {
+	partitions: partitions {
+		parts = <20>;
+		part-0  = <&bootloader>;
+		part-1  = <&reserved>;
+		part-2  = <&cache>;
+		part-3  = <&env>;
+		part-4  = <&logo>;
+		part-5  = <&recovery>;
+		part-6  = <&tee>;
+		part-7  = <&dtbo>;
+		part-8  = <&cri_data>;
+		part-9  = <&misc>;
+		part-10 = <&param>;
+		part-11 = <&boot>;
+		part-12 = <&rsv>;
+		part-13 = <&vendor>;
+		part-14 = <&odm>;
+		part-15 = <&metadata>;
+		part-16 = <&vbmeta>;
+		part-17 = <&system>;
+		part-18 = <&product>;
+		part-19 = <&data>;
+
+		bootloader: bootloader {
+			pname = "bootloader";
+			size = <0x0 0x400000>;
+			mask = <1>;
+		};
+
+		reserved: reserved {
+			pname = "reserved";
+			size = <0x0 0x800000>;
+			mask = <1>;
+		};
+
+		cache: cache {
+			pname = "cache";
+			size = <0x0 0x10000000>;
+			mask = <2>;
+		};
+
+		env: env {
+			pname = "env";
+			size = <0x0 0x400000>;
+			mask = <1>;
+		};
+
+		logo: logo {
+			pname = "logo";
+			size = <0x0 0x400000>;
+			mask = <1>;
+		};
+
+		recovery: recovery {
+			pname = "recovery";
+			size = <0x0 0x1800000>;
+			mask = <1>;
+		};
+
+		tee: tee {
+			pname = "tee";
+			size = <0x0 0x2000000>;
+			mask = <1>;
+		};
+
+		dtbo: dtbo {
+			pname = "dtbo";
+			size = <0x0 0x800000>;
+			mask = <1>;
+		};
+
+		cri_data: cri_data {
+			pname = "cri_data";
+			size = <0x0 0x800000>;
+			mask = <2>;
+		};
+
+		misc: misc {
+			pname = "misc";
+			size = <0x0 0x800000>;
+			mask = <1>;
+		};
+
+		param: param {
+			pname = "param";
+			size = <0x0 0x1000000>;
+			mask = <2>;
+		};
+
+		boot: boot {
+			pname = "boot";
+			size = <0x0 0x1000000>;
+			mask = <1>;
+		};
+
+		rsv: rsv {
+			pname = "rsv";
+			size = <0x0 0x1000000>;
+			mask = <1>;
+		};
+
+		vendor: vendor {
+			pname = "vendor";
+			size = <0x0 0x6400000>;
+			mask = <1>;
+		};
+
+		odm: odm {
+			pname = "odm";
+			size = <0x0 0x1400000>;
+			mask = <1>;
+		};
+
+		metadata: metadata {
+			pname = "metadata";
+			size = <0x0 0x1000000>;
+			mask = <1>;
+		};
+
+		vbmeta: vbmeta {
+			pname = "vbmeta";
+			size = <0x0 0x200000>;
+			mask = <1>;
+		};
+
+		system: system {
+			pname = "system";
+			size = <0x0 0x51400000>;
+			mask = <1>;
+		};
+
+		product: product {
+			pname = "product";
+			size = <0x0 0x6a00000>;
+			mask = <1>;
+		};
+
+		data: data {
+			pname = "data";
+			size = <0xffffffff 0xffffffff>;
+			mask = <4>;
+		};
+	};
+};
