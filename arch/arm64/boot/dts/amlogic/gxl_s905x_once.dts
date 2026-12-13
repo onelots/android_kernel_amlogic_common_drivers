@@ -86,6 +86,16 @@
 		status = "okay";
 	};
 
+	acodec: audio-codec@c8832000 {
+		compatible = "amlogic, aml_codec_T9015";
+		reg = <0x0 0xc8832000 0x0 0x14>;
+		#sound-dai-cells = <0>;
+		sound-name-prefix = "ACODEC";
+		resets = <&reset RESET_ACODEC>;
+		reset-names = "acodec";
+		status = "okay";
+	};
+
 	hdmi_audio_codec: hdmi-audio-codec {
 		compatible = "amlogic, aml_dummy_codec";
 		#sound-dai-cells = <0>;
@@ -116,6 +126,10 @@
 			codec-0 {
 				sound-dai = <&aiu AIU_HDMI CTRL_I2S>;
 			};
+
+			codec-1 {
+				sound-dai = <&aiu AIU_ACODEC CTRL_I2S>;
+			};
 		};
 
 		hdmi-out {
@@ -123,6 +137,14 @@
 
 			codec-0 {
 				sound-dai = <&hdmi_audio_codec>;
+			};
+		};
+
+		acodec-out {
+			sound-dai = <&aiu AIU_ACODEC CTRL_OUT>;
+
+			codec-0 {
+				sound-dai = <&acodec>;
 			};
 		};
 	};
