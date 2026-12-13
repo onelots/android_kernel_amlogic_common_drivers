@@ -1,3 +1,12 @@
 # The stock u-boot passes more boot parameters than the default
 # INIT_ENV_ARG_LIMIT allows.
 CONFIG_AUGMENT_ARG_LIMIT=y
+
+# Broadcom Wi-Fi: AP6255 (BCM43455) / AP6256 (BCM43456) over SDIO.
+# cfg80211/mac80211 are already built; brcmfmac pulls in brcmutil.
+# The Broadcom vendor menu is off in the merged config, so turn it
+# on here or BRCMFMAC is silently dropped.
+CONFIG_WLAN_VENDOR_BROADCOM=y
+CONFIG_BRCMUTIL=m
+CONFIG_BRCMFMAC=m
+CONFIG_BRCMFMAC_SDIO=y
