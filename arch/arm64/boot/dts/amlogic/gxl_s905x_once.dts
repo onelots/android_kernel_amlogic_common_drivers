@@ -443,6 +443,15 @@
 	cec_osd_string = "MiBox";
 };
 
+&gpio {
+	analog-amp-enable-hog {
+		gpio-hog;
+		gpios = <GPIOH_5 GPIO_ACTIVE_HIGH>;
+		output-high;
+		line-name = "analog-amp-enable";
+	};
+};
+
 &ir {
 	status = "okay";
 	pinctrl-0 = <&remote_pins>;
