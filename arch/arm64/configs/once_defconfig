@@ -10,3 +10,21 @@ CONFIG_WLAN_VENDOR_BROADCOM=y
 CONFIG_BRCMUTIL=m
 CONFIG_BRCMFMAC=m
 CONFIG_BRCMFMAC_SDIO=y
+
+# Debug (DNM): kernel console on the HDMI framebuffer. The Amlogic OSD
+# fbdev is built (CONFIG_FB=y) but Android keeps VT/fbcon off, so a boot
+# that reaches the framebuffer shows only a blank OSD. Enabling the VT
+# console renders the kernel log on the TV, which is the only live
+# debug channel on a box without a serial port.
+CONFIG_VT=y
+CONFIG_VT_CONSOLE=y
+CONFIG_FRAMEBUFFER_CONSOLE=y
+CONFIG_FRAMEBUFFER_CONSOLE_DETECT_PRIMARY=y
+CONFIG_LOGO=y
+
+# Debug (DNM): an early simple-framebuffer (wired in the once DTS to
+# the u-boot Mi-logo surface) gives fbcon an fb0 at kernel init. Force
+# the console onto it regardless of what u-boot puts on the cmdline.
+CONFIG_FB_SIMPLE=y
+CONFIG_CMDLINE="console=tty0 ignore_loglevel"
+CONFIG_CMDLINE_EXTEND=y

@@ -180,10 +180,12 @@
 			no-map;
 		};
 
+		/* DNM debug: pin the u-boot Mi-logo surface no-map so the
+		 * kernel never reuses it, keeping the simple-framebuffer
+		 * buffer below stable. */
 		logo_reserved: linux,meson-fb {
-			compatible = "shared-dma-pool";
-			reusable;
 			reg = <0x0 0x3d800000 0x0 0x2400000>;
+			no-map;
 		};
 
 		ion_cma_reserved: linux,ion-dev {
@@ -238,6 +240,23 @@
 
 	chosen {
 		kaslr-seed = <0x0 0x0>;
+	};
+
+	/* DNM bringup debug: an early simple-framebuffer over the surface
+	 * u-boot already scans out for the Mi logo (osd1 @ 0x3d800000,
+	 * 720p60). fbcon binds to it at kernel init -- long before the
+	 * Amlogic OSD media module, which only loads in userspace -- so the
+	 * kernel log shows on HDMI even when boot dies before userspace.
+	 * Format assumed 32bpp x8r8g8b8; colours may be swapped but text
+	 * stays legible. */
+	framebuffer@3d800000 {
+		compatible = "simple-framebuffer";
+		reg = <0x0 0x3d800000 0x0 0x384000>;
+		width = <1280>;
+		height = <720>;
+		stride = <(1280 * 4)>;
+		format = "x8r8g8b8";
+		status = "okay";
 	};
 
 	bt-dev {
