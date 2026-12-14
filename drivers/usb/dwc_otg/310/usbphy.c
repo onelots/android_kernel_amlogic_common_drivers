@@ -206,12 +206,18 @@ static int clk_enable_usb_gxl(struct platform_device *pdev,
 	struct clk *usb_reset;
 
 	usb_reset = devm_clk_get(&pdev->dev, "usb_general");
+	if (IS_ERR(usb_reset))
+		return PTR_ERR(usb_reset);
 	clk_prepare_enable(usb_reset);
 	p_clk_reset[pdev->id].usb_reset_usb_general = usb_reset;
 	usb_reset = devm_clk_get(&pdev->dev, "usb1");
+	if (IS_ERR(usb_reset))
+		return PTR_ERR(usb_reset);
 	clk_prepare_enable(usb_reset);
 	p_clk_reset[pdev->id].usb_reset_usb = usb_reset;
 	usb_reset = devm_clk_get(&pdev->dev, "usb1_to_ddr");
+	if (IS_ERR(usb_reset))
+		return PTR_ERR(usb_reset);
 	clk_prepare_enable(usb_reset);
 	p_clk_reset[pdev->id].usb_reset_usb_to_ddr = usb_reset;
 	set_device_mode_gxl(pdev, usb_peri_reg, controller_type);
