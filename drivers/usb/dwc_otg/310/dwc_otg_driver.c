@@ -1288,11 +1288,13 @@ static int dwc_otg_driver_probe(struct platform_device *pdev)
 
 	dev_dbg(&pdev->dev, "dwc_otg_device=0x%p\n", dwc_otg_device);
 
-	if (clk_enable_usb(pdev, s_clock_name,
-		(unsigned long)phy_reg_addr, cpu_type, controller_type)) {
-		dev_err(&pdev->dev, "Set dwc_otg PHY clock failed!\n");
+	retval = clk_enable_usb(pdev, s_clock_name,
+		(unsigned long)phy_reg_addr, cpu_type, controller_type);
+	if (retval) {
+		if (retval != -EPROBE_DEFER)
+			dev_err(&pdev->dev, "Set dwc_otg PHY clock failed!\n");
 		DWC_FREE(dwc_otg_device);
-		return -ENODEV;
+		return retval;
 	}
 
 	dwc_otg_device->core_if = dwc_otg_cil_init(dwc_otg_device->os_dep.base,
