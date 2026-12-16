@@ -184,6 +184,14 @@
 		 * kernel never reuses it, keeping the simple-framebuffer
 		 * buffer below stable. */
 		logo_reserved: linux,meson-fb {
+			/*
+			 * osd_probe() does strcmp(of_get_property(node,
+			 * "compatible"), "shared-dma-pool"); without this
+			 * property that is strcmp(NULL, ...) -> panic. Keep it
+			 * no-map (no "reusable"): osd takes the reserved-memory
+			 * branch and uses the reg below as-is.
+			 */
+			compatible = "shared-dma-pool";
 			reg = <0x0 0x3d800000 0x0 0x2400000>;
 			no-map;
 		};
