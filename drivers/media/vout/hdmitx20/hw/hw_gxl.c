@@ -99,7 +99,38 @@ int hdmitx_ddc_hw_op_gxl(enum ddc_op cmd)
 
 void set_gxl_hpll_clk_out(unsigned int frac_rate, unsigned int clk)
 {
-	/* TODO */
+	unsigned int cnt = 10;
+
+	/*
+	 * This was an empty stub, so on GXL/GXM/TXLX the HDMI-PLL DCO
+	 * multiplier was never programmed and kept the bootloader value
+	 * (M=123, ~2.97GHz DCO), which halved every HDMI pixel clock --
+	 * e.g. 1080p60 came out at 74.25MHz / 30Hz and the sink rejected it.
+	 *
+	 * The GXL HDMI-PLL has no x2 pre-multiplier (unlike GXBB), so a
+	 * 5.94GHz DCO needs M=0xf7 (247) at N=1. The bootloader already set
+	 * N, the fractional term and the analog loop registers to values
+	 * that lock this PLL, so only the multiplier needs correcting; then
+	 * pulse reset and wait for relock. OD dividers and sspll are applied
+	 * afterwards by the callers.
+	 */
+	switch (clk) {
+	case 5940000:
+		hd_set_reg_bits(P_HHI_HDMI_PLL_CNTL, 0xf7, 0, 9); /* M = 247 */
+		hd_set_reg_bits(P_HHI_HDMI_PLL_CNTL, 1, 28, 1);   /* reset */
+		usleep_range(10, 20);
+		hd_set_reg_bits(P_HHI_HDMI_PLL_CNTL, 0, 28, 1);   /* release */
+		while (cnt-- &&
+		       !(hd_read_reg(P_HHI_HDMI_PLL_CNTL) & (1 << 31)))
+			usleep_range(50, 60);
+		HDMITX_INFO("gxl hpll 5.94G: cntl=0x%x\n",
+			    hd_read_reg(P_HHI_HDMI_PLL_CNTL));
+		break;
+	default:
+		HDMITX_INFO("%s: hpll clk %u unhandled, left as-is\n",
+			    __func__, clk);
+		break;
+	}
 }
 
 void set_hpll_sspll_gxl(enum hdmi_vic vic)
