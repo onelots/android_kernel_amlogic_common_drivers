@@ -12,6 +12,7 @@
 #include <linux/ctype.h>
 #include <linux/io.h>
 #include <linux/mm.h>
+#include <linux/memblock.h>
 #include <linux/interrupt.h>
 #include <linux/mutex.h>
 #include <linux/platform_device.h>
@@ -4602,6 +4603,17 @@ static void free_reserved_mem(unsigned long start, unsigned long size)
 		/* Do nothing if linux,iotrace status is disabled */
 		if (!of_device_is_available(node))
 			return;
+		/*
+		 * once (Mi Box 3): linux,meson-fb is a no-map reserved region
+		 * (pinned for the u-boot Mi-logo surface), so it has no kernel
+		 * linear mapping and __va()+memset below would fault. The
+		 * driver cannot reclaim a no-map region; skip the free.
+		 */
+		if (!memblock_is_map_memory(start)) {
+			pr_info("%s: fb reserved area %lx is no-map, skip reclaim\n",
+				__func__, start);
+			return;
+		}
 		epage = phys_to_page(end);
 		if (!PageHighMem(epage)) {
 			aml_free_reserved_area(__va(start),
@@ -5763,7 +5775,7 @@ static int __init osd_probe(struct platform_device *pdev)
 	 * if compatible is shared-dma-pool and reusable exist
 	 * it means using cma memory, else reserved memory
 	 */
-	if (!strcmp(compatible, "shared-dma-pool") && reusable) {
+	if (compatible && !strcmp(compatible, "shared-dma-pool") && reusable) {
 		is_cma = true;
 		osd_log_info("%s using cma memory\n", __func__);
 	} else {
