@@ -38,6 +38,7 @@
 #include <linux/uaccess.h>
 #include <linux/vmalloc.h>
 #include <linux/property.h>
+#include <linux/of.h>
 #include <linux/amlogic/aml_sd.h>
 #include "mmc_common.h"
 #ifdef CONFIG_AMLOGIC_DTS_PARTITION
@@ -802,6 +803,76 @@ static const struct proc_ops card_proc_fops = {
 	.proc_release = single_release,
 };
 
+/*
+ * once (Xiaomi Mi Box 3): the 2019 stock u-boot does not write an on-eMMC
+ * "MPT" partition table; it passes the partition list to the kernel via the
+ * live device tree /partitions node (the stock 4.9 amlmmc read it there).
+ * This 5.15 amlmmc only reads a stored MPT, finds none, and creates no
+ * mmcblk0pN. When the MPT read fails, rebuild pt_fmt from /partitions: lay
+ * the partitions out contiguously from offset 0, exactly like the stock.
+ */
+static int get_partition_from_dts(struct gendisk *disk,
+				  struct mmc_partitions_fmt *pt_fmt)
+{
+	struct device_node *np, *pp;
+	u32 parts = 0, i;
+	u64 offset = 0;
+	u64 cap = (u64)get_capacity(disk) << 9; /* device size in bytes */
+
+	np = of_find_node_by_path("/partitions");
+	if (!np) {
+		pr_info("%s: no /partitions node in DT\n", __func__);
+		return -1;
+	}
+	if (of_property_read_u32(np, "parts", &parts) ||
+	    parts == 0 || parts > MAX_MMC_PART_NUM) {
+		pr_info("%s: bad parts count (%u)\n", __func__, parts);
+		of_node_put(np);
+		return -1;
+	}
+
+	memset(pt_fmt, 0, sizeof(*pt_fmt));
+	for (i = 0; i < parts; i++) {
+		const char *pname = NULL;
+		u32 sz[2] = { 0, 0 };
+		u32 mask = 0;
+		u64 size;
+		char propname[16];
+
+		snprintf(propname, sizeof(propname), "part-%u", i);
+		pp = of_parse_phandle(np, propname, 0);
+		if (!pp) {
+			pr_info("%s: missing %s\n", __func__, propname);
+			of_node_put(np);
+			return -1;
+		}
+		of_property_read_string(pp, "pname", &pname);
+		of_property_read_u32_array(pp, "size", sz, 2);
+		of_property_read_u32(pp, "mask", &mask);
+		of_node_put(pp);
+
+		size = ((u64)sz[0] << 32) | sz[1];
+		if (sz[0] == 0xffffffff) /* all-ones: fill to end of device */
+			size = (cap > offset) ? (cap - offset) : 0;
+
+		strscpy(pt_fmt->partitions[i].name, pname ? pname : "",
+			MAX_PART_NAME_LEN);
+		pt_fmt->partitions[i].size = size;
+		pt_fmt->partitions[i].offset = offset;
+		pt_fmt->partitions[i].mask_flags = mask;
+		offset += size;
+	}
+	of_node_put(np);
+
+	pt_fmt->part_num = parts;
+	memcpy(pt_fmt->magic, MMC_PARTITIONS_MAGIC, sizeof(pt_fmt->magic));
+	pt_fmt->checksum =
+		mmc_partition_tbl_checksum_calc(pt_fmt->partitions, parts);
+	pr_info("%s: built %u partitions from DTS /partitions\n",
+		__func__, parts);
+	return 0;
+}
+
 static int add_emmc_partition(struct gendisk *disk, struct mmc_partitions_fmt *pt_fmt)
 {
 	unsigned int i;
@@ -1045,6 +1116,8 @@ int aml_emmc_partition_ops(struct mmc_card *card, struct gendisk *disk)
 	blk_drop_partitions(disk);
 
 	ret = mmc_read_partition_tbl(card, pt_fmt);
+	if (ret != 0) /* no stored MPT (once): build from /partitions DTS */
+		ret = get_partition_from_dts(disk, pt_fmt);
 	if (ret == 0) { /* ok */
 		ret = add_emmc_partition(disk, pt_fmt);
 	}
