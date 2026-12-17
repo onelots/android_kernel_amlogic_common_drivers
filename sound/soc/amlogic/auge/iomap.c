@@ -39,7 +39,7 @@ static void register_debug(u32 base_type, unsigned int reg, unsigned int val)
 
 static int aml_snd_read(u32 base_type, unsigned int reg, unsigned int *val)
 {
-	if (base_type < IO_MAX) {
+	if (base_type < IO_MAX && aml_snd_reg_map[base_type]) {
 		*val = readl((aml_snd_reg_map[base_type] + (reg << 2)));
 
 		return 0;
@@ -50,7 +50,15 @@ static int aml_snd_read(u32 base_type, unsigned int reg, unsigned int *val)
 
 static void aml_snd_write(u32 base_type, unsigned int reg, unsigned int val)
 {
-	if (base_type < IO_MAX) {
+	/*
+	 * The EE_AUDIO (auge) register bus only exists on AXG/G12A and later.
+	 * On AIU-era SoCs (e.g. GXL/GXM) no auge audio controller probes, so
+	 * aml_snd_reg_map[base_type] stays NULL. Guard the deref: a caller such
+	 * as auge_toacodec_ctrl() (reached from the T9015 codec probe) would
+	 * otherwise writel() to NULL + (reg << 2) and panic. Where the bus is
+	 * mapped the test passes and behaviour is unchanged.
+	 */
+	if (base_type < IO_MAX && aml_snd_reg_map[base_type]) {
 		writel(val, (aml_snd_reg_map[base_type] + (reg << 2)));
 #ifdef DEBUG
 		register_debug(base_type, reg, val);
