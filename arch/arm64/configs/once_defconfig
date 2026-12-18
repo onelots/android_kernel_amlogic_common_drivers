@@ -10,3 +10,9 @@ CONFIG_WLAN_VENDOR_BROADCOM=y
 CONFIG_BRCMUTIL=m
 CONFIG_BRCMFMAC=m
 CONFIG_BRCMFMAC_SDIO=y
+
+# DNM: bringup. The bootloader passes androidboot.selinux=enforcing and
+# init honours the first occurrence, so the entry appended from
+# BOARD_KERNEL_CMDLINE never took effect. CONFIG_CMDLINE comes first.
+CONFIG_CMDLINE="androidboot.selinux=permissive"
+CONFIG_CMDLINE_EXTEND=y
