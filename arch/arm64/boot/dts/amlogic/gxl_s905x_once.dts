@@ -180,10 +180,14 @@
 			no-map;
 		};
 
+		/*
+		 * The bootloader draws its logo here. Keep the kernel off it
+		 * until the OSD driver takes the surface over.
+		 */
 		logo_reserved: linux,meson-fb {
 			compatible = "shared-dma-pool";
-			reusable;
 			reg = <0x0 0x3d800000 0x0 0x2400000>;
+			no-map;
 		};
 
 		ion_cma_reserved: linux,ion-dev {
