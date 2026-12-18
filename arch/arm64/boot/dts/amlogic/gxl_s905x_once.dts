@@ -494,6 +494,12 @@
 
 &dwc2_a {
 	status = "okay";
+	/*
+	 * The bootloader leaves the port power switch on. The port runs in
+	 * device mode, where the host at the other end supplies VBUS.
+	 */
+	gpio-vbus-power = "GPIOAO_3";
+	gpios = <&gpio_ao GPIOAO_3 GPIO_ACTIVE_HIGH>;
 };
 
 &wdt {
