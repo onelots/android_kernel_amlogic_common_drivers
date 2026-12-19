@@ -379,7 +379,13 @@ static unsigned int hdmitx_get_isaformat(void)
 	case MESON_CPU_ID_GXM:
 	default:
 		ret = hd_read_reg(P_ISA_DEBUG_REG0);
-		if (!ret)
+		/*
+		 * The AVI infoframe holds a VIC only if the bootloader drove
+		 * HDMI. With no sink at boot it leaves the HDMI PLL off and
+		 * the controller in reset, and a controller read through the
+		 * secure monitor then never returns.
+		 */
+		if (!ret && (hd_read_reg(P_HHI_HDMI_PLL_CNTL) & (1 << 31)))
 			ret = hdmitx_rd_reg(HDMITX_DWC_FC_AVIVID);
 		break;
 	}
