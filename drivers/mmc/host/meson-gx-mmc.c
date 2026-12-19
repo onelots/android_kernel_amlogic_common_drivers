@@ -1946,6 +1946,14 @@ static void meson_mmc_request(struct mmc_host *mmc, struct mmc_request *mrq)
 	/* Stop execution */
 	writel(0, host->regs + SD_EMMC_START);
 
+	/*
+	 * Drop events left over from an aborted chain so they are not
+	 * taken as the completion of this request. Keep a pending SDIO
+	 * card interrupt.
+	 */
+	if (aml_card_type_sdio(host))
+		writel(IRQ_EN_MASK & ~IRQ_SDIO, host->regs + SD_EMMC_STATUS);
+
 #if IS_ENABLED(CONFIG_AMLOGIC_MMC_CQHCI)
 	if (host->enable_inline_crypto)
 		meson_crypto_prepare_req(mmc, mrq);
@@ -3189,11 +3197,19 @@ static irqreturn_t meson_mmc_irq(int irq, void *dev_id)
 	}
 
 	cmd = host->cmd;
-	data = cmd->data;
-	if (WARN_ON(!host->cmd)) {
-		dev_err(host->dev, "host->cmd is NULL.\n");
+	if (!cmd) {
+		/*
+		 * Late event from a chain whose request is already done.
+		 * Ack it, or the level-triggered line keeps firing and the
+		 * stale bits are attributed to the next request.
+		 */
+		dev_err_ratelimited(host->dev,
+				    "host->cmd is NULL, status 0x%08x\n",
+				    status);
+		writel(status, host->regs + SD_EMMC_STATUS);
 		return IRQ_HANDLED;
 	}
+	data = cmd->data;
 
 	cmd->error = 0;
 	if (status & IRQ_CRC_ERR) {
@@ -3321,7 +3337,10 @@ static irqreturn_t meson_mmc_irq_thread(int irq, void *dev_id)
 		return IRQ_NONE;
 
 	if (cmd->error) {
-		meson_mmc_wait_desc_stop(host);
+		if (meson_mmc_wait_desc_stop(host))
+			dev_warn_ratelimited(host->dev,
+					     "desc did not stop, status 0x%08x\n",
+					     readl(host->regs + SD_EMMC_STATUS));
 		meson_mmc_request_done(host->mmc, cmd->mrq);
 
 		return IRQ_HANDLED;
