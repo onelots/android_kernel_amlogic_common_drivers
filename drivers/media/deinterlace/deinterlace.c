@@ -8856,8 +8856,13 @@ static int di_probe(struct platform_device *pdev)
 	di_hw_init(pulldown_enable, mcpre_en);
 	set_di_flag();
 	atomic_set(&di_flag_unreg, 0);
-/* Disable MCDI when code does not support MCDI */
-	if (!mcpre_en)
+/*
+ * Disable MCDI when code does not support MCDI. GXBB, GXL and GXM have
+ * no MCDI block: the access stalls when the bootloader left the display
+ * off, so skip it there.
+ */
+	if (!mcpre_en && !is_meson_gxbb_cpu() && !is_meson_gxl_cpu() &&
+	    !is_meson_gxm_cpu())
 		DI_VSYNC_WR_MPEG_REG_BITS(MCDI_MC_CRTL, 0, 0, 1);
 	tasklet_init(&di_pre_tasklet, pre_tasklet,
 		(unsigned long)(&di_pre_stru));
