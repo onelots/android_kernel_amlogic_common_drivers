@@ -67,6 +67,12 @@
 		status = "okay";
 	};
 
+	/* The bootloader leaves VIU1 on ENCL when no sink was attached */
+	vout_mux {
+		compatible = "amlogic, vout_mux";
+		status = "okay";
+	};
+
 	deinterlace {
 		compatible = "amlogic, deinterlace";
 		status = "okay";
