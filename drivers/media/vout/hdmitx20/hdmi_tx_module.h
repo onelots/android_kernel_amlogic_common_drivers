@@ -192,6 +192,7 @@ int hdmitx_set_audio(struct hdmitx_dev *hdmitx_device,
 		     struct aud_para *audio_param);
 
 struct hdmitx_dev *get_hdmitx_device(void);
+int hdmitx_ddc_gpio_read_edid(struct hdmitx_dev *hdev, u8 *buf);
 /* for hdmitx internal usage */
 void hdmitx_hdcp_status(int hdmi_authenticated);
 void hdmitx_hdcp_do_work(struct hdmitx_dev *hdev);

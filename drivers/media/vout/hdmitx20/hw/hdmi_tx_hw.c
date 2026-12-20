@@ -4866,7 +4866,8 @@ static int hdmitx_cntl_ddc(struct hdmitx_hw_common *tx_hw,
 		hdmitx_wr_reg(HDMITX_DWC_I2CM_SOFTRSTZ, 0);
 		break;
 	case DDC_EDID_READ_DATA:
-		hdmitx_read_edid(hdev->tx_comm.EDID_buf);
+		if (hdmitx_ddc_gpio_read_edid(hdev, hdev->tx_comm.EDID_buf))
+			hdmitx_read_edid(hdev->tx_comm.EDID_buf);
 		break;
 	case DDC_GLITCH_FILTER_RESET:
 		hdmitx_set_reg_bits(HDMITX_TOP_SW_RESET, 1, 6, 1);

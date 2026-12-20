@@ -3510,6 +3510,173 @@ static int amhdmitx_device_init(struct hdmitx_dev *hdmi_dev)
 	return 0;
 }
 
+/*
+ * Some sinks stop answering the DDC master after the box resets, until
+ * they are power cycled, yet still answer a GPIO bit-banged read. The
+ * stock firmware read the EDID that way; do the same when the device
+ * tree provides the DDC pins as GPIOs with a "ddc_gpio" pinctrl state.
+ */
+#define DDC_GPIO_DELAY_US	10
+
+static struct pinctrl_state *ddc_gpio_state;
+static const u8 edid_header[8] = {
+	0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00
+};
+
+static void ddc_bb_set(int gpio, int val)
+{
+	if (val)
+		gpio_direction_input(gpio);
+	else
+		gpio_direction_output(gpio, 0);
+	udelay(DDC_GPIO_DELAY_US);
+}
+
+static int ddc_bb_scl_high(int scl)
+{
+	int t = 1000;
+
+	gpio_direction_input(scl);
+	/* The sink may stretch the clock */
+	while (!gpio_get_value(scl) && --t)
+		udelay(10);
+	udelay(DDC_GPIO_DELAY_US);
+	return t ? 0 : -ETIMEDOUT;
+}
+
+static void ddc_bb_start(int scl, int sda)
+{
+	ddc_bb_set(sda, 1);
+	ddc_bb_scl_high(scl);
+	ddc_bb_set(sda, 0);
+	ddc_bb_set(scl, 0);
+}
+
+static void ddc_bb_stop(int scl, int sda)
+{
+	ddc_bb_set(sda, 0);
+	ddc_bb_scl_high(scl);
+	ddc_bb_set(sda, 1);
+}
+
+static int ddc_bb_write(int scl, int sda, u8 byte)
+{
+	int i, nak;
+
+	for (i = 7; i >= 0; i--) {
+		ddc_bb_set(sda, (byte >> i) & 1);
+		if (ddc_bb_scl_high(scl))
+			return -ETIMEDOUT;
+		ddc_bb_set(scl, 0);
+	}
+	ddc_bb_set(sda, 1);
+	if (ddc_bb_scl_high(scl))
+		return -ETIMEDOUT;
+	nak = gpio_get_value(sda);
+	ddc_bb_set(scl, 0);
+	return nak ? -EIO : 0;
+}
+
+static u8 ddc_bb_read(int scl, int sda, bool ack)
+{
+	u8 byte = 0;
+	int i;
+
+	ddc_bb_set(sda, 1);
+	for (i = 0; i < 8; i++) {
+		ddc_bb_scl_high(scl);
+		byte = (byte << 1) | !!gpio_get_value(sda);
+		ddc_bb_set(scl, 0);
+	}
+	ddc_bb_set(sda, !ack);
+	ddc_bb_scl_high(scl);
+	ddc_bb_set(scl, 0);
+	ddc_bb_set(sda, 1);
+	return byte;
+}
+
+static int ddc_bb_read_block(int scl, int sda, int blk, u8 *buf)
+{
+	int i, ret = 0;
+
+	ddc_bb_start(scl, sda);
+	if (blk >= 2) {
+		/* E-DDC segment pointer, not acknowledged by every sink */
+		ddc_bb_write(scl, sda, 0x60);
+		ddc_bb_write(scl, sda, blk / 2);
+		ddc_bb_start(scl, sda);
+	}
+	ret = ddc_bb_write(scl, sda, 0xa0);
+	if (!ret)
+		ret = ddc_bb_write(scl, sda, (blk & 1) * EDID_BLK_SIZE);
+	if (!ret) {
+		ddc_bb_start(scl, sda);
+		ret = ddc_bb_write(scl, sda, 0xa1);
+	}
+	if (!ret)
+		for (i = 0; i < EDID_BLK_SIZE; i++)
+			buf[i] = ddc_bb_read(scl, sda, i < EDID_BLK_SIZE - 1);
+	ddc_bb_stop(scl, sda);
+	return ret;
+}
+
+int hdmitx_ddc_gpio_read_edid(struct hdmitx_dev *hdev, u8 *buf)
+{
+	struct hdmitx_hw_common *base = &hdev->tx_hw.base;
+	int scl = base->hdmitx_gpios_scl;
+	int sda = base->hdmitx_gpios_sda;
+	struct pinctrl *p;
+	int i, blocks = 1, ret;
+
+	if (!ddc_gpio_state || scl < 0 || sda < 0 || !hdev->pdev ||
+	    !hdev->pdev->pins)
+		return -ENODEV;
+	p = hdev->pdev->pins->p;
+	ret = pinctrl_select_state(p, ddc_gpio_state);
+	if (ret)
+		return ret;
+	ret = gpio_request_one(sda, GPIOF_IN, "hdmitx-sda");
+	if (ret)
+		goto mux;
+	ret = gpio_request_one(scl, GPIOF_IN, "hdmitx-scl");
+	if (ret)
+		goto free_sda;
+
+	/* Clock out any transfer the sink is still in */
+	for (i = 0; i < 9; i++) {
+		ddc_bb_set(scl, 0);
+		ddc_bb_scl_high(scl);
+	}
+	ddc_bb_stop(scl, sda);
+
+	for (i = 0; i < blocks; i++) {
+		u8 *blk = buf + i * EDID_BLK_SIZE;
+		u8 sum = 0;
+		int j;
+
+		ret = ddc_bb_read_block(scl, sda, i, blk);
+		if (ret)
+			break;
+		for (j = 0; j < EDID_BLK_SIZE; j++)
+			sum += blk[j];
+		if (sum || (i == 0 && memcmp(blk, edid_header, 8))) {
+			ret = -EIO;
+			break;
+		}
+		if (i == 0)
+			blocks = min(blk[126] + 1, EDID_MAX_BLOCK);
+	}
+	if (ret)
+		HDMITX_INFO(SYS "ddc gpio: edid block %d read failed %d\n", i, ret);
+
+	gpio_free(scl);
+free_sda:
+	gpio_free(sda);
+mux:
+	pinctrl_select_state(p, hdev->pinctrl_default);
+	return ret;
+}
+
 static int amhdmitx_get_dt_info(struct platform_device *pdev, struct hdmitx_dev *hdev)
 {
 	int ret = 0;
@@ -3556,6 +3723,12 @@ static int amhdmitx_get_dt_info(struct platform_device *pdev, struct hdmitx_dev 
 		"hdmitx-gpios-sda", 0, NULL);
 	if (tx_hw_base->hdmitx_gpios_sda < 0)
 		HDMITX_ERROR("get hdmitx-gpios-sda error\n");
+	if (pdev->dev.pins) {
+		ddc_gpio_state = pinctrl_lookup_state(pdev->dev.pins->p,
+						      "ddc_gpio");
+		if (IS_ERR(ddc_gpio_state))
+			ddc_gpio_state = NULL;
+	}
 
 #ifdef CONFIG_OF
 	if (pdev->dev.of_node) {
