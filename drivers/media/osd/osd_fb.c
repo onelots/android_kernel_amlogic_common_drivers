@@ -2205,6 +2205,24 @@ static int is_src_size_invalid(u32 index)
 	return 0;
 }
 
+/* A full-screen free scale window stays full screen across mode changes */
+static void osd_follow_mode_window(int index, u32 old_w, u32 old_h,
+				   const struct vinfo_s *vinfo)
+{
+	s32 x0, y0, x1, y1;
+	u32 enable;
+
+	osd_get_free_scale_enable_hw(index, &enable);
+	if (!enable || (old_w == vinfo->width && old_h == vinfo->height))
+		return;
+	osd_get_window_axis_hw(index, &x0, &y0, &x1, &y1);
+	if (x0 || y0 || x1 != old_w - 1 || y1 != old_h - 1)
+		return;
+	osd_set_window_axis_hw(index, 0, 0, vinfo->width - 1,
+			       vinfo->height - 1);
+	osd_set_free_scale_enable_hw(index, enable);
+}
+
 int osd_notify_callback(struct notifier_block *block,
 			unsigned long cmd,
 			void *para)
@@ -2212,6 +2230,7 @@ int osd_notify_callback(struct notifier_block *block,
 	struct vinfo_s *vinfo = NULL;
 	struct osd_fb_dev_s *fb_dev;
 	int  i, blank;
+	u32 old_w, old_h;
 	struct disp_rect_s *disp_rect;
 
 #ifdef CONFIG_AMLOGIC_VOUT_SERVE
@@ -2226,6 +2245,8 @@ int osd_notify_callback(struct notifier_block *block,
 	if ((!strcmp(vinfo->name, "invalid")) ||
 	    (!strcmp(vinfo->name, "null")))
 		return -1;
+	old_w = osd_hw.vinfo_width[VIU1];
+	old_h = osd_hw.vinfo_height[VIU1];
 	osd_hw.vinfo_width[VIU1] = vinfo->width;
 	osd_hw.vinfo_height[VIU1] = vinfo->field_height;
 	osd_hw.field_out_en[VIU1] = is_interlaced(vinfo);
@@ -2239,6 +2260,7 @@ int osd_notify_callback(struct notifier_block *block,
 				fb_dev = gp_fbdev_list[i];
 				if (!fb_dev)
 					continue;
+				osd_follow_mode_window(i, old_w, old_h, vinfo);
 				if (is_src_size_invalid(i))
 					osd_set_src_position_from_reg(i,
 							osd_hw.src_data[i].x, osd_hw.src_data[i].w,
@@ -2797,14 +2819,28 @@ static ssize_t store_window_axis(struct device *device,
 				 const char *buf, size_t count)
 {
 	struct fb_info *fb_info = dev_get_drvdata(device);
+	const struct vinfo_s *vinfo = get_current_vinfo();
 	s32 parsed[4];
+	u32 enable;
 
-	if (likely(parse_para(buf, 4, parsed) == 4))
-		osd_set_window_axis_hw(fb_info->node,
-				       parsed[0], parsed[1],
-				       parsed[2], parsed[3]);
-	else
+	if (unlikely(parse_para(buf, 4, parsed) != 4)) {
 		osd_log_err("set window axis error\n");
+		return count;
+	}
+	/* An empty window, as from a zeroed <mode>_w/_h env, means full screen */
+	if ((parsed[2] < parsed[0] || parsed[3] < parsed[1]) &&
+	    vinfo && vinfo->width && vinfo->height) {
+		parsed[0] = 0;
+		parsed[1] = 0;
+		parsed[2] = vinfo->width - 1;
+		parsed[3] = vinfo->height - 1;
+	}
+	osd_set_window_axis_hw(fb_info->node, parsed[0], parsed[1],
+			       parsed[2], parsed[3]);
+	/* Only the HWC path latches a new window, do it for fbdev users too */
+	osd_get_free_scale_enable_hw(fb_info->node, &enable);
+	if (enable)
+		osd_set_free_scale_enable_hw(fb_info->node, enable);
 	return count;
 }
 
