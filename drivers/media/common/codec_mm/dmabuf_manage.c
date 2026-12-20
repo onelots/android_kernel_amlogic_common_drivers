@@ -462,6 +462,7 @@ static int dmabuf_manage_secmem_tee_init(void)
 {
 	int res = -1;
 	uuid_t uuid = SECMEM_TA_UUID;
+	struct tee_param param[TEE_CMD_PARAM_NUM] = { 0 };
 
 	if (!g_secmem_inited) {
 		if (!g_secmem_context) {
@@ -475,9 +476,9 @@ static int dmabuf_manage_secmem_tee_init(void)
 
 		memcpy(g_secmem_session.uuid, uuid.b, TEE_IOCTL_UUID_LEN);
 		g_secmem_session.clnt_login = TEE_IOCTL_LOGIN_PUBLIC;
-		g_secmem_session.num_params = 0;
+		g_secmem_session.num_params = TEE_CMD_PARAM_NUM;
 
-		res = tee_client_open_session(g_secmem_context, &g_secmem_session, NULL);
+		res = tee_client_open_session(g_secmem_context, &g_secmem_session, param);
 		if (res < 0 || g_secmem_session.ret != TEEC_SUCCESS) {
 			pr_error("%s open session ret %d, res 0x%x, origin 0x%x\n",
 				__func__, res, g_secmem_session.ret, g_secmem_session.ret_origin);
@@ -1594,6 +1595,7 @@ static int dmabuf_manage_secmem_pool_init(u32 id_high, u32 id_low, u32 block_siz
 	int res = 1;
 	struct secure_pool_info *pool = NULL;
 	uuid_t uuid = SECMEM_TA_UUID;
+	struct tee_param param[TEE_CMD_PARAM_NUM] = { 0 };
 	unsigned int tvp_set = 0;
 	unsigned int codec_flags = 0;
 	unsigned int vd_index = 1;
@@ -1629,9 +1631,10 @@ static int dmabuf_manage_secmem_pool_init(u32 id_high, u32 id_low, u32 block_siz
 
 	memcpy(pool->secmem_session.uuid, uuid.b, TEE_IOCTL_UUID_LEN);
 	pool->secmem_session.clnt_login = TEE_IOCTL_LOGIN_PUBLIC;
-	pool->secmem_session.num_params = 0;
+	pool->secmem_session.num_params = TEE_CMD_PARAM_NUM;
 
-	res = tee_client_open_session(g_secmem_context, &pool->secmem_session, NULL);
+	res = tee_client_open_session(g_secmem_context, &pool->secmem_session,
+		param);
 	if (res < 0 || pool->secmem_session.ret != TEEC_SUCCESS) {
 		pr_error("%s open session ret %d 0x%x  0x%x\n",
 			__func__, res, pool->secmem_session.ret,
