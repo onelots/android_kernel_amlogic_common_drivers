@@ -468,6 +468,11 @@
 
 &amhdmitx {
 	status = "okay";
+	pinctrl-names = "default", "ddc_gpio";
+	pinctrl-0 = <&hdmitx_hpd &hdmitx_ddc>;
+	pinctrl-1 = <&hdmitx_hpd>;
+	hdmitx-gpios-scl = <&gpio GPIOH_2 GPIO_ACTIVE_HIGH>;
+	hdmitx-gpios-sda = <&gpio GPIOH_1 GPIO_ACTIVE_HIGH>;
 };
 
 &aocec {
