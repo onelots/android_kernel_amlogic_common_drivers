@@ -863,8 +863,6 @@ static int dwc_otg_driver_remove(struct platform_device *pdev)
 	}
 
 	if (otg_dev->core_if) {
-		if (otg_dev->core_if->vbus_power_pin != -2)
-			gpiod_put(otg_dev->core_if->usb_gpio_desc);
 		dwc_otg_cil_remove(otg_dev->core_if);
 	} else {
 		DWC_WARN("%s: otg_dev->core_if NULL!\n", __func__);
@@ -956,8 +954,6 @@ static void dwc_otg_driver_shutdown(struct platform_device *pdev)
 	}
 
 	if (otg_dev->core_if) {
-		if (otg_dev->core_if->vbus_power_pin != -2)
-			gpiod_put(otg_dev->core_if->usb_gpio_desc);
 		dwc_otg_cil_remove(otg_dev->core_if);
 	} else {
 		DWC_DEBUGPL(DBG_ANY, "%s: otg_dev->core_if NULL!\n", __func__);
@@ -1158,10 +1154,10 @@ static int dwc_otg_driver_probe(struct platform_device *pdev)
 					gpio_vbus_power_pin = -2;
 				} else {
 					gpio_vbus_power_pin = 1;
-					usb_gd = gpiod_get_index(&pdev->dev,
-								 NULL, 0, GPIOD_OUT_LOW);
+					usb_gd = devm_gpiod_get_index(&pdev->dev,
+								      NULL, 0, GPIOD_OUT_LOW);
 					if (IS_ERR(usb_gd))
-						return -1;
+						return PTR_ERR(usb_gd);
 				}
 				prop = of_get_property(of_node, "gpio-work-mask", NULL);
 				if (prop)
